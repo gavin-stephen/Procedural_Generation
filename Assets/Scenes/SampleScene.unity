@@ -156,6 +156,7 @@ MonoBehaviour:
   - {fileID: 5735966903275134145, guid: 170a3d31e83bc7d4096de3a9f3063ebb, type: 3}
   - {fileID: 3359665395599791135, guid: 982169ad513ce9c49b9be04694dcca02, type: 3}
   worldSeed: 1529059
+  playerTransform: {fileID: 1662607595}
 --- !u!4 &672802597
 Transform:
   m_ObjectHideFlags: 0
@@ -367,6 +368,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1662607595}
   - component: {fileID: 1662607594}
+  - component: {fileID: 1662607596}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -403,6 +405,18 @@ Transform:
   - {fileID: 963194228}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1662607596
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1662607593}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 366309ba23dc45147b77e05d028854e6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
