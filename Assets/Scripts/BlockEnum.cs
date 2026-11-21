@@ -7,4 +7,5 @@ public enum BlockEnum
     Air,
     Grass,
     Stone,
+    Water,
 } 

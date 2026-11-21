@@ -155,6 +155,7 @@ MonoBehaviour:
   - {fileID: 0}
   - {fileID: 5735966903275134145, guid: 170a3d31e83bc7d4096de3a9f3063ebb, type: 3}
   - {fileID: 3359665395599791135, guid: 982169ad513ce9c49b9be04694dcca02, type: 3}
+  - {fileID: 3359665395599791135, guid: 93596c8387652644183a3300fc8005ec, type: 3}
   worldSeed: 1529059
   playerTransform: {fileID: 1662607595}
 --- !u!4 &672802597
