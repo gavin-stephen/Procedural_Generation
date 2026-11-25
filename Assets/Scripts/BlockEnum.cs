@@ -8,4 +8,5 @@ public enum BlockEnum
     Grass,
     Stone,
     Water,
+    Sand,
 } 

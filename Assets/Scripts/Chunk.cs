@@ -9,6 +9,7 @@ public class Chunk
     public int chunkZ = 0; //chunk Z position ( world space / 16)
     public int[] heightMap; // Store the height values for each (x, z) coordinate in the chunk
     public Dictionary<Vector3, BlockEnum> blockData; // Store block data as a set of Vector3 positions and their corresponding BlockEnum types
+    public Biome biome; // Store the biome associated with this chunk
     public Chunk(int chunkSize, int chunkX, int chunkZ)
     {
         this.chunkSize = chunkSize;
