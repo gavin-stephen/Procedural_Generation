@@ -41,4 +41,10 @@ public class PlayerController : MonoBehaviour
             speed = 5.0f;
         }
     }
+
+
+    public Vector3 GetPlayerPosition()
+    {
+        return transform.position;
+    }
 }

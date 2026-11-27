@@ -9,4 +9,5 @@ public enum BlockEnum
     Stone,
     Water,
     Sand,
+    Bedrock,
 } 

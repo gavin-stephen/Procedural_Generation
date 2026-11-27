@@ -157,21 +157,33 @@ MonoBehaviour:
   - {fileID: 3359665395599791135, guid: 982169ad513ce9c49b9be04694dcca02, type: 3}
   - {fileID: 3359665395599791135, guid: 93596c8387652644183a3300fc8005ec, type: 3}
   - {fileID: 3359665395599791135, guid: a4aafe3b98a5a74448b83dc023215cd3, type: 3}
+  - {fileID: 5735966903275134145, guid: d91a105241682994eb4f4c028d9534ab, type: 3}
   biomes:
   - name: Forest
     generateWater: 1
     terrainFrequency: 0.1
-    terrainAmplitude: 8
+    terrainAmplitude: 10
+    lakeThreshold: 0.12
+    surfaceBlock: 1
+    subsurfaceBlock: 2
   - name: Desert
     generateWater: 0
     terrainFrequency: 0.1
-    terrainAmplitude: 5
+    terrainAmplitude: 7
+    lakeThreshold: 0
+    surfaceBlock: 4
+    subsurfaceBlock: 2
+  - name: Mountains
+    generateWater: 1
+    terrainFrequency: 0.05
+    terrainAmplitude: 25
+    lakeThreshold: 0
+    surfaceBlock: 2
+    subsurfaceBlock: 2
   worldSeed: 1529059
   playerTransform: {fileID: 1662607595}
   chunkSize: 16
-  lakeThreshold: 0.12
-  terrainHeightVariation: 18
-  terrainFrequency: 0.1
+  baseHeight: 1
 --- !u!4 &672802597
 Transform:
   m_ObjectHideFlags: 0
