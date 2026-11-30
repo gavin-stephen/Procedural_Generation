@@ -86,7 +86,7 @@ public class ProceduralGenerator : MonoBehaviour
                 
                 float noiseValue = Mathf.PerlinNoise(worldX * frequency, worldZ * frequency); // Generate a noise value based on the world coordinates
                 Debug.Log("chunk noise value: x:" + x + ", z:" + z + " = " + noiseValue);
-                int y = baseHeight + Mathf.FloorToInt(noiseValue * amplitude); // Scale the noise value to a height value (1-amplitude) possibly change later to be more varied
+                int y = Mathf.Min(baseHeight + Mathf.FloorToInt(noiseValue * amplitude), worldHeight); // Scale the noise value to a height value (1-amplitude) possibly change later to be more varied
                 // Store the height value in the height map
                 heightMap[x * 16 + z] = y;
             }
@@ -134,7 +134,6 @@ public class ProceduralGenerator : MonoBehaviour
         float chunkFrequency = biome.terrainFrequency;
         float chunkAmplitude = biome.terrainAmplitude;
         newChunk.heightMap = GenerateChunkHeightMap(chunkX, chunkZ, chunkFrequency, chunkAmplitude); // Generate the height map for the new chunk
-        bool canGenerateLake = CanGenerateLake(newChunk); // Check if a lake can be generated in this chunk
 
         newChunk.blockData = blockData;
         // Step 1 : Generate terrain blocks based on the height map (grass on top, stone below)
@@ -144,6 +143,8 @@ public class ProceduralGenerator : MonoBehaviour
             {
                 // generate blocks based on the height map
                 int y = newChunk.heightMap[x * chunkSize + z]; // Retrieve the height value for this (x, z) coordinate
+                y = Mathf.Max(0, y); // Ensure the height is not negative
+                y = Mathf.Min(worldHeight - 1, y); // Ensure the height is not above the world height
                 for (int i = 0; i <= y; i++)
                 {
                     if (i == 0) //Bedrock layer always y=0
@@ -166,12 +167,21 @@ public class ProceduralGenerator : MonoBehaviour
         }
         
         // Step 2 : Generate water (if applicable)
-        if (canGenerateLake)
+        if (CanGenerateLake(newChunk))
         {
             GenerateLake(newChunk);
         }
+    
+        // Step 3 : Generate trees (if applicable)
+        if (CanGenerateTrees(newChunk))
+        {
+            GenerateTrees(newChunk);
+        }
+
         // Maybe add caves/caverns, depends how tilted i get with trying to generate water? 'https://mcsrc.dev/2/1.14.4/net/minecraft/world/level/levelgen/carver/CanyonWorldCarver'
         int blocksSinceYield = 0;
+
+
 
         foreach (var kvp in newChunk.blockData)
         {
@@ -196,6 +206,8 @@ public class ProceduralGenerator : MonoBehaviour
     }
     private void GenerateLake(Chunk chunk)
     {
+        //based on Minecraft 1.8 Lake generation 
+        ////https://github.com/Marcelektro/MCP-919/blob/main/src/minecraft/net/minecraft/world/gen/feature/WorldGenLakes.java
         const int width = 16;
         const int height = 8;
 
@@ -204,6 +216,7 @@ public class ProceduralGenerator : MonoBehaviour
         System.Random random = new System.Random(seed);
 
         // Preserves the current threshold behavior: values below the threshold skip.
+        Debug.Log($"Lake generation check for chunk ({chunk.chunkX}, {chunk.chunkZ}): random value = {random.NextDouble()}, threshold = {chunk.biome.lakeThreshold}");
         if (random.NextDouble() < chunk.biome.lakeThreshold)
             return;
 
@@ -230,55 +243,59 @@ public class ProceduralGenerator : MonoBehaviour
             double centerZ = random.NextDouble() * (width - sizeZ - 2.0) + 1.0 + sizeZ / 2.0;
 
             for (int x = 1; x < width - 1; x++)
-            for (int z = 1; z < width - 1; z++)
-            for (int y = 1; y < height - 1; y++)
-            {
-                double dx = (x - centerX) / (sizeX / 2.0);
-                double dy = (y - centerY) / (sizeY / 2.0);
-                double dz = (z - centerZ) / (sizeZ / 2.0);
+                for (int z = 1; z < width - 1; z++)
+                    for (int y = 1; y < height - 1; y++)
+                    {
+                        double dx = (x - centerX) / (sizeX / 2.0);
+                        double dy = (y - centerY) / (sizeY / 2.0);
+                        double dz = (z - centerZ) / (sizeZ / 2.0);
 
-                if (dx * dx + dy * dy + dz * dz < 1.0)
-                    lakeMask[x, y, z] = true;
-            }
+                        if (dx * dx + dy * dy + dz * dz < 1.0)
+                            lakeMask[x, y, z] = true;
+                    }
         }
 
         // Validate the cells just outside the proposed cavity before changing any blocks.
-        for (int x = 0; x < width; x++)
-        for (int z = 0; z < width; z++)
-        for (int y = 0; y < height; y++)
-        {
-            if (lakeMask[x, y, z] || !TouchesLake(lakeMask, x, y, z))
-                continue;
+        for (int x = 0; x < width; x++) 
+            for (int z = 0; z < width; z++)
+                for (int y = 0; y < height; y++)
+                {
+                    if (lakeMask[x, y, z] || !TouchesLake(lakeMask, x, y, z))
+                        continue;
 
-            BlockEnum existing = GetChunkBlock(chunk, x, originY + y, z);
+                    BlockEnum existing = GetChunkBlock(chunk, x, originY + y, z);
 
-            // Don't open the upper lake into existing water.
-            if (y >= 4 && existing == BlockEnum.Water)
-                return;
+                    // Don't open the upper lake into existing water.
+                    if (y >= 4 && existing == BlockEnum.Water)
+                        return;
 
-            // Don't carve the lower lake into air; existing water is allowed.
-            if (y < 4 && existing == BlockEnum.Air)
-                return;
-        }
+                    // Don't carve the lower lake into air; existing water is allowed.
+                    if (y < 4 && existing == BlockEnum.Air)
+                        return;
+                }
 
         // The lower half is water; the upper half is carved to air.
         for (int x = 0; x < width; x++)
-        for (int z = 0; z < width; z++)
-        for (int y = 0; y < height; y++)
-        {
-            if (!lakeMask[x, y, z])
-                continue;
+            for (int z = 0; z < width; z++)
+                for (int y = 0; y < height; y++)
+                {
+                    if (!lakeMask[x, y, z])
+                        continue;
 
-            Vector3 position = new Vector3(x, originY + y, z);
+                    Vector3 position = new Vector3(x, originY + y, z);
 
-            if (y < 4)
-                chunk.blockData[position] = BlockEnum.Water;
-            else
-                chunk.blockData.Remove(position);
-        }
+                    if (y < 4)
+                        chunk.blockData[position] = BlockEnum.Water;
+                    else
+                        chunk.blockData.Remove(position);
+                }
     }
 
-
+    private void GenerateTrees(Chunk chunk)
+    {
+        //Temporary placeholder for tree generation logic. This function will be responsible for generating trees in the chunk based on the biome and other factors.
+        
+    }
     //TODO: look into adding 'attributes' to chunks, which determine if lakescan be generated and how varied the terrain is.
     private bool CanGenerateLake(Chunk chunk) 
     {
@@ -289,6 +306,15 @@ public class ProceduralGenerator : MonoBehaviour
         }
         return true;
 
+    }
+    private bool CanGenerateTrees(Chunk chunk)
+    {
+        // Possibly add more complex logic here in the future, but for now just check if the biome allows tree generation
+        if (chunk.biome.treeDensity <= 0) 
+        {
+            return false; // If the biome does not allow tree generation, return false
+        }
+        return true;
     }
     
 
@@ -396,7 +422,7 @@ public class ProceduralGenerator : MonoBehaviour
     
     // private void GenerateLake(Chunk chunk)
     // {
-    //     //https://github.com/Marcelektro/MCP-919/blob/main/src/minecraft/net/minecraft/world/gen/feature/WorldGenLakes.java
+    //     
     //     Debug.Log("Generating lake in chunk (" + chunk.chunkX + ", " + chunk.chunkZ + ")");
     //     int size = chunk.chunkSize;
     //     //TODO: fix lake generation, currently it doesnt generate anything.

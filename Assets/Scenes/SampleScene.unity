@@ -163,7 +163,7 @@ MonoBehaviour:
     generateWater: 1
     terrainFrequency: 0.1
     terrainAmplitude: 10
-    lakeThreshold: 0.12
+    lakeThreshold: 0.5
     surfaceBlock: 1
     subsurfaceBlock: 2
   - name: Desert
@@ -183,6 +183,7 @@ MonoBehaviour:
   worldSeed: 1529059
   playerTransform: {fileID: 1662607595}
   chunkSize: 16
+  worldHeight: 64
   baseHeight: 1
 --- !u!4 &672802597
 Transform:
