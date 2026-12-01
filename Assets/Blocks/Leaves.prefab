@@ -13,7 +13,7 @@ GameObject:
   - component: {fileID: 803717496325590765}
   - component: {fileID: 5953573925774320322}
   m_Layer: 0
-  m_Name: Leaf
+  m_Name: Leaves
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0

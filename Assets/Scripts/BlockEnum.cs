@@ -10,4 +10,6 @@ public enum BlockEnum
     Water,
     Sand,
     Bedrock,
+    Log,
+    Leaves,
 } 

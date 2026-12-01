@@ -294,6 +294,56 @@ public class ProceduralGenerator : MonoBehaviour
     private void GenerateTrees(Chunk chunk)
     {
         //Temporary placeholder for tree generation logic. This function will be responsible for generating trees in the chunk based on the biome and other factors.
+        // Use a per-chunk seed so lake results don't depend on generation order.
+        int seed = unchecked((worldSeed * 31 + chunk.chunkX) * 31 + chunk.chunkZ);
+        System.Random random = new System.Random(seed);
+        Debug.Log($"Tree generation check for chunk ({chunk.chunkX}, {chunk.chunkZ}): random value = {random.NextDouble()}, tree density = {chunk.biome.treeDensity}");
+        while (random.NextDouble() < chunk.biome.treeDensity)
+        {
+            int x = random.Next(0, chunk.chunkSize);
+            int z = random.Next(0, chunk.chunkSize);
+            int y = chunk.GetHeight(x, z);
+
+            // Check if the block at (x, y, z) is suitable for tree generation (e.g., grass or dirt)
+            Vector3 position = new Vector3(x, y, z);
+            if (chunk.blockData.TryGetValue(position, out BlockEnum blockType) && 
+                (blockType == BlockEnum.Grass ))
+            {
+                // Generate a simple tree structure
+                GenerateTree(chunk, x, y + 1, z); // Generate tree starting from one block above the ground
+            }
+        }
+    }
+    private void GenerateTree(Chunk chunk, int x, int y, int z)
+    {
+        //Generate a simple tree trunk of 4 blocks high, then a simple leaves structure on top.
+        int trunkHeight = 4; // trunk height
+        for (int i = 0 ; i < trunkHeight; i++) 
+        {
+            Vector3 trunkPosition = new Vector3(x, y + i, z);
+            chunk.blockData[trunkPosition] = BlockEnum.Log; // Set the block type to Log for the trunk
+        }
+
+        // Tree Structure Leaves =  
+        // [0 , x , 0]
+        // [x , x , x]
+        // [0 , x , 0]
+        for (int i = trunkHeight - 1; i < trunkHeight+3 ; i++) //leaves start one block below the top of the trunk and go up 3 blocks
+        {
+            for (int dx = -1; dx <= 1; dx++)
+            {
+                for (int dz = -1; dz <= 1; dz++)
+                {
+                    if (Mathf.Abs(dx) + Mathf.Abs(dz) <= 1 ) // Only place leaves in a cross shape, and not at the very top of the tree
+                    {
+                        if (i == trunkHeight - 1 && dx == 0 && dz == 0) // Skip the trunk block position for the first layer of leaves
+                            continue;
+                        Vector3 leafPosition = new Vector3(x + dx, y + i, z + dz);
+                        chunk.blockData[leafPosition] = BlockEnum.Leaves;
+                    }
+                }
+            }
+        }
         
     }
     //TODO: look into adding 'attributes' to chunks, which determine if lakescan be generated and how varied the terrain is.
