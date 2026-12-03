@@ -154,42 +154,55 @@ MonoBehaviour:
   blockPrefab:
   - {fileID: 0}
   - {fileID: 5735966903275134145, guid: 170a3d31e83bc7d4096de3a9f3063ebb, type: 3}
-  - {fileID: 3359665395599791135, guid: 982169ad513ce9c49b9be04694dcca02, type: 3}
+  - {fileID: 5735966903275134145, guid: a3c16f628edb6ce468b9bdb9cde89458, type: 3}
   - {fileID: 3359665395599791135, guid: 93596c8387652644183a3300fc8005ec, type: 3}
   - {fileID: 3359665395599791135, guid: a4aafe3b98a5a74448b83dc023215cd3, type: 3}
   - {fileID: 5735966903275134145, guid: d91a105241682994eb4f4c028d9534ab, type: 3}
   - {fileID: 3359665395599791135, guid: 018a6c471300b7b4bad85a4e1f5a40d8, type: 3}
   - {fileID: 3359665395599791135, guid: 7e01372a15224bf408f865498fa5e902, type: 3}
+  - {fileID: 5735966903275134145, guid: 55f11ab07957cc047b4ce5578e303360, type: 3}
   biomes:
   - name: Forest
-    generateWater: 1
     terrainFrequency: 0.1
     terrainAmplitude: 10
-    lakeThreshold: 0.5
-    treeDensity: 0.5
+    lakeSettings:
+      enabled: 1
+      chance: 0.5
+      liquidBlock: 3
+    treeSettings:
+      density: 0.5
+      treeType: 0
     surfaceBlock: 1
     subsurfaceBlock: 2
   - name: Desert
-    generateWater: 0
     terrainFrequency: 0.1
     terrainAmplitude: 7
-    lakeThreshold: 0
-    treeDensity: 0
+    lakeSettings:
+      enabled: 1
+      chance: 0.1
+      liquidBlock: 8
+    treeSettings:
+      density: 0
+      treeType: 0
     surfaceBlock: 4
     subsurfaceBlock: 2
   - name: Mountains
-    generateWater: 1
     terrainFrequency: 0.05
-    terrainAmplitude: 25
-    lakeThreshold: 0
-    treeDensity: 0
+    terrainAmplitude: 30
+    lakeSettings:
+      enabled: 1
+      chance: 0.5
+      liquidBlock: 3
+    treeSettings:
+      density: 0
+      treeType: 0
     surfaceBlock: 2
     subsurfaceBlock: 2
   worldSeed: 1529059
   playerTransform: {fileID: 1662607595}
   chunkSize: 16
   worldHeight: 64
-  baseHeight: 1
+  baseHeight: 8
 --- !u!4 &672802597
 Transform:
   m_ObjectHideFlags: 0

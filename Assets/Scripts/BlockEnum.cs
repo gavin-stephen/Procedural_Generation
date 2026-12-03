@@ -12,4 +12,5 @@ public enum BlockEnum
     Bedrock,
     Log,
     Leaves,
+    Lava,
 } 

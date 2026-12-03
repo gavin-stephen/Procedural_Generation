@@ -30,6 +30,7 @@ public class ProceduralGenerator : MonoBehaviour
     private readonly Queue<Vector2> pendingChunks = new Queue<Vector2>();
     private readonly HashSet<Vector2> queuedChunks = new HashSet<Vector2>();
     private bool processingChunkQueue;
+
     private void Start()
     {
         Random.InitState(worldSeed); // Initialize the random number generator with the seed
@@ -85,7 +86,7 @@ public class ProceduralGenerator : MonoBehaviour
 
                 
                 float noiseValue = Mathf.PerlinNoise(worldX * frequency, worldZ * frequency); // Generate a noise value based on the world coordinates
-                Debug.Log("chunk noise value: x:" + x + ", z:" + z + " = " + noiseValue);
+                //Debug.Log("chunk noise value: x:" + x + ", z:" + z + " = " + noiseValue);
                 int y = Mathf.Min(baseHeight + Mathf.FloorToInt(noiseValue * amplitude), worldHeight); // Scale the noise value to a height value (1-amplitude) possibly change later to be more varied
                 // Store the height value in the height map
                 heightMap[x * 16 + z] = y;
@@ -98,6 +99,7 @@ public class ProceduralGenerator : MonoBehaviour
     */
     private Biome CalculateBiome(Chunk chunk)
     {
+        //super simplified biome calculation based on perlin noise
         float scale = 0.1f; // Scale for the Perlin noise, adjust for more or less variation
         // Calculate the biome based on the chunk's position and the seed
         float noiseValue = Mathf.PerlinNoise(chunk.chunkX * scale +  biomeOffsetX, chunk.chunkZ * scale + biomeOffsetZ); //
@@ -182,7 +184,7 @@ public class ProceduralGenerator : MonoBehaviour
         int blocksSinceYield = 0;
 
 
-
+        // Final Step: Instantiate the block prefabs for the chunk based on the generated block data
         foreach (var kvp in newChunk.blockData)
         {
             Vector3 position = kvp.Key;
@@ -195,7 +197,7 @@ public class ProceduralGenerator : MonoBehaviour
                 (int)position.y,
                 (int)position.z);
 
-            if (++blocksSinceYield >= 256) // how many blocks to generate before yielding control back to the main thread (to avoid freezing)
+            if (++blocksSinceYield >= 512) // how many blocks to generate before yielding control back to the main thread (to avoid freezing)
             {
                 blocksSinceYield = 0;
                 yield return null; // Resume next frame.
@@ -212,12 +214,16 @@ public class ProceduralGenerator : MonoBehaviour
         const int height = 8;
 
         // Use a per-chunk seed so lake results don't depend on generation order.
-        int seed = unchecked((worldSeed * 31 + chunk.chunkX) * 31 + chunk.chunkZ);
+        // Minecraft World Gen Seed reference https://github.com/Marcelektro/MCP-919/blob/main/src/minecraft/net/minecraft/world/gen/MapGenBase.java#L33
+        // uses roughly chunkX ^ chunkZ ^ worldSeed to generate a unique seed for each chunk, which is then used to generate the terrain for that chunk.
+        // used mainly for structures as far as i can tell. 
+        // Will treat lakes similarly in this implementation, as they are a structure in the world.
+        int seed = chunk.chunkX ^ chunk.chunkZ ^ worldSeed; 
         System.Random random = new System.Random(seed);
 
-        // Preserves the current threshold behavior: values below the threshold skip.
-        Debug.Log($"Lake generation check for chunk ({chunk.chunkX}, {chunk.chunkZ}): random value = {random.NextDouble()}, threshold = {chunk.biome.lakeThreshold}");
-        if (random.NextDouble() < chunk.biome.lakeThreshold)
+        double lakeChance = random.NextDouble();
+        Debug.Log($"Lake generation check for biome ({chunk.biome.name}) ({chunk.chunkX}, {chunk.chunkZ}): random value = {lakeChance}, threshold = {chunk.biome.lakeSettings.chance}");
+        if (lakeChance >= chunk.biome.lakeSettings.chance)
             return;
 
         int surfaceY = chunk.GetHeight(width / 2, width / 2);
@@ -230,8 +236,8 @@ public class ProceduralGenerator : MonoBehaviour
 
         bool[,,] lakeMask = new bool[width, height, width];
 
+        //Generate 4-7 ellipsoids to form the lake shape, with random sizes and positions within the chunk.
         int ellipsoidCount = random.Next(4) + 4;
-
         for (int n = 0; n < ellipsoidCount; n++)
         {
             double sizeX = random.NextDouble() * 6.0 + 3.0;
@@ -285,7 +291,7 @@ public class ProceduralGenerator : MonoBehaviour
                     Vector3 position = new Vector3(x, originY + y, z);
 
                     if (y < 4)
-                        chunk.blockData[position] = BlockEnum.Water;
+                        chunk.blockData[position] = chunk.biome.lakeSettings.liquidBlock;
                     else
                         chunk.blockData.Remove(position);
                 }
@@ -293,18 +299,17 @@ public class ProceduralGenerator : MonoBehaviour
 
     private void GenerateTrees(Chunk chunk)
     {
-        //Temporary placeholder for tree generation logic. This function will be responsible for generating trees in the chunk based on the biome and other factors.
-        // Use a per-chunk seed so lake results don't depend on generation order.
-        int seed = unchecked((worldSeed * 31 + chunk.chunkX) * 31 + chunk.chunkZ);
+        int seed = chunk.chunkX ^ chunk.chunkZ ^ worldSeed; // Use the same seed generation method as for lakes
         System.Random random = new System.Random(seed);
-        Debug.Log($"Tree generation check for chunk ({chunk.chunkX}, {chunk.chunkZ}): random value = {random.NextDouble()}, tree density = {chunk.biome.treeDensity}");
-        while (random.NextDouble() < chunk.biome.treeDensity)
+        double treeChance = random.NextDouble();
+        //Debug.Log($"Tree generation check for chunk ({chunk.chunkX}, {chunk.chunkZ}): random value = {treeChance}, tree density = {chunk.biome.treeSettings.density}");
+        while (treeChance >= chunk.biome.treeSettings.density)
         {
             int x = random.Next(0, chunk.chunkSize);
             int z = random.Next(0, chunk.chunkSize);
             int y = chunk.GetHeight(x, z);
 
-            // Check if the block at (x, y, z) is suitable for tree generation (e.g., grass or dirt)
+            // Check if the block at (x, y, z) is suitable for tree generation (just grass now but can be expanded)
             Vector3 position = new Vector3(x, y, z);
             if (chunk.blockData.TryGetValue(position, out BlockEnum blockType) && 
                 (blockType == BlockEnum.Grass ))
@@ -312,18 +317,32 @@ public class ProceduralGenerator : MonoBehaviour
                 // Generate a simple tree structure
                 GenerateTree(chunk, x, y + 1, z); // Generate tree starting from one block above the ground
             }
+            treeChance = random.NextDouble(); // Generate a new random value for the next tree check
         }
     }
     private void GenerateTree(Chunk chunk, int x, int y, int z)
     {
-        //Generate a simple tree trunk of 4 blocks high, then a simple leaves structure on top.
+        if (chunk.biome.treeSettings.treeType == TreeType.Oak)
+        {
+            GenerateOakTree(chunk, x, y, z);
+        }
+        else if (chunk.biome.treeSettings.treeType == TreeType.Jungle)
+        {
+            // Implement jungle tree generation logic here
+        }
+        
+        
+    }
+    private void GenerateOakTree(Chunk chunk, int x, int y, int z)
+    {
+        // Generate a simple oak tree structure
         int trunkHeight = 4; // trunk height
         for (int i = 0 ; i < trunkHeight; i++) 
         {
             Vector3 trunkPosition = new Vector3(x, y + i, z);
             chunk.blockData[trunkPosition] = BlockEnum.Log; // Set the block type to Log for the trunk
         }
-
+        
         // Tree Structure Leaves =  
         // [0 , x , 0]
         // [x , x , x]
@@ -344,13 +363,22 @@ public class ProceduralGenerator : MonoBehaviour
                 }
             }
         }
-        
+    }
+    private void GenerateSnow(Chunk chunk)
+    {
+        // Generate snow on top of blocks
+    }
+
+    private bool CanGenerateSnow(Chunk chunk)
+    {
+        // Maybe implement a temperature check here, for now just return false as snow generation is not implemented yet.
+        return false;
     }
     //TODO: look into adding 'attributes' to chunks, which determine if lakescan be generated and how varied the terrain is.
     private bool CanGenerateLake(Chunk chunk) 
     {
         // probably just check biome and ignore noise generation
-        if (!chunk.biome.generateWater) 
+        if (!chunk.biome.lakeSettings.enabled) 
         {
             return false; // If the biome does not allow water generation, return false
         }
@@ -360,7 +388,7 @@ public class ProceduralGenerator : MonoBehaviour
     private bool CanGenerateTrees(Chunk chunk)
     {
         // Possibly add more complex logic here in the future, but for now just check if the biome allows tree generation
-        if (chunk.biome.treeDensity <= 0) 
+        if (chunk.biome.treeSettings.density <= 0) 
         {
             return false; // If the biome does not allow tree generation, return false
         }
