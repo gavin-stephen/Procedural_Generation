@@ -83,10 +83,8 @@ public class ProceduralGenerator : MonoBehaviour
             {
                 int worldX = chunkX * 16 + x;
                 int worldZ = chunkZ * 16 + z;
-
                 
                 float noiseValue = Mathf.PerlinNoise(worldX * frequency, worldZ * frequency); // Generate a noise value based on the world coordinates
-                //Debug.Log("chunk noise value: x:" + x + ", z:" + z + " = " + noiseValue);
                 int y = Mathf.Min(baseHeight + Mathf.FloorToInt(noiseValue * amplitude), worldHeight); // Scale the noise value to a height value (1-amplitude) possibly change later to be more varied
                 // Store the height value in the height map
                 heightMap[x * 16 + z] = y;
@@ -127,7 +125,7 @@ public class ProceduralGenerator : MonoBehaviour
     private IEnumerator GenerateChunkRoutine(int size, int chunkX, int chunkZ)
     {
         // Keep the existing chunk setup, height-map, terrain, and lake code here.
-        Chunk newChunk = new Chunk(chunkSize, chunkX, chunkZ);
+        Chunk newChunk = new Chunk(size, chunkX, chunkZ);
         GameObject chunkGameObject = new GameObject($"Chunk_{chunkX}_{chunkZ}");
         Dictionary<Vector3, BlockEnum> blockData = new Dictionary<Vector3, BlockEnum>();
 
@@ -167,7 +165,6 @@ public class ProceduralGenerator : MonoBehaviour
                 }
             }
         }
-        
         // Step 2 : Generate water (if applicable)
         if (CanGenerateLake(newChunk))
         {
@@ -240,9 +237,9 @@ public class ProceduralGenerator : MonoBehaviour
         int ellipsoidCount = random.Next(4) + 4;
         for (int n = 0; n < ellipsoidCount; n++)
         {
-            double sizeX = random.NextDouble() * 6.0 + 3.0;
-            double sizeY = random.NextDouble() * 4.0 + 2.0;
-            double sizeZ = random.NextDouble() * 6.0 + 3.0;
+            double sizeX = random.NextDouble() * 6.0 + 3.0; // Random size between 3.0 and 9.0
+            double sizeY = random.NextDouble() * 4.0 + 2.0; // Random size between 2.0 and 6.0
+            double sizeZ = random.NextDouble() * 6.0 + 3.0; // Random size between 3.0 and 9.0
 
             double centerX = random.NextDouble() * (width - sizeX - 2.0) + 1.0 + sizeX / 2.0;
             double centerY = random.NextDouble() * (height - sizeY - 4.0) + 2.0 + sizeY / 2.0;
@@ -257,7 +254,7 @@ public class ProceduralGenerator : MonoBehaviour
                         double dz = (z - centerZ) / (sizeZ / 2.0);
 
                         if (dx * dx + dy * dy + dz * dz < 1.0)
-                            lakeMask[x, y, z] = true;
+                            lakeMask[x, y, z] = true; // Mark the block as part of the lake
                     }
         }
 
@@ -272,7 +269,7 @@ public class ProceduralGenerator : MonoBehaviour
                     BlockEnum existing = GetChunkBlock(chunk, x, originY + y, z);
 
                     // Don't open the upper lake into existing water.
-                    if (y >= 4 && existing == BlockEnum.Water)
+                    if (y >= 4 && IsLiquidBlock(existing))
                         return;
 
                     // Don't carve the lower lake into air; existing water is allowed.
@@ -296,14 +293,18 @@ public class ProceduralGenerator : MonoBehaviour
                         chunk.blockData.Remove(position);
                 }
     }
-
+    private bool IsLiquidBlock(BlockEnum blockType)
+    {
+        return blockType == BlockEnum.Water || blockType == BlockEnum.Lava; // Add more liquid block types if needed
+    }
     private void GenerateTrees(Chunk chunk)
     {
         int seed = chunk.chunkX ^ chunk.chunkZ ^ worldSeed; // Use the same seed generation method as for lakes
         System.Random random = new System.Random(seed);
         double treeChance = random.NextDouble();
-        //Debug.Log($"Tree generation check for chunk ({chunk.chunkX}, {chunk.chunkZ}): random value = {treeChance}, tree density = {chunk.biome.treeSettings.density}");
-        while (treeChance >= chunk.biome.treeSettings.density)
+        // tree 
+        
+        while (treeChance <= chunk.biome.treeSettings.chance)
         {
             int x = random.Next(0, chunk.chunkSize);
             int z = random.Next(0, chunk.chunkSize);
@@ -328,10 +329,8 @@ public class ProceduralGenerator : MonoBehaviour
         }
         else if (chunk.biome.treeSettings.treeType == TreeType.Jungle)
         {
-            // Implement jungle tree generation logic here
-        }
-        
-        
+            // implement logic for jungle tree generation
+        } //expand as desired
     }
     private void GenerateOakTree(Chunk chunk, int x, int y, int z)
     {
@@ -374,10 +373,8 @@ public class ProceduralGenerator : MonoBehaviour
         // Maybe implement a temperature check here, for now just return false as snow generation is not implemented yet.
         return false;
     }
-    //TODO: look into adding 'attributes' to chunks, which determine if lakescan be generated and how varied the terrain is.
     private bool CanGenerateLake(Chunk chunk) 
     {
-        // probably just check biome and ignore noise generation
         if (!chunk.biome.lakeSettings.enabled) 
         {
             return false; // If the biome does not allow water generation, return false
@@ -388,7 +385,7 @@ public class ProceduralGenerator : MonoBehaviour
     private bool CanGenerateTrees(Chunk chunk)
     {
         // Possibly add more complex logic here in the future, but for now just check if the biome allows tree generation
-        if (chunk.biome.treeSettings.density <= 0) 
+        if (chunk.biome.treeSettings.chance <= 0) 
         {
             return false; // If the biome does not allow tree generation, return false
         }

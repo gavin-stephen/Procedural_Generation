@@ -5,7 +5,7 @@ using UnityEngine;
 [System.Serializable]
 public class TreeSettings
 {
-    public float density = 0f; // The density of trees in the biome (0-1f)
+    public float chance = 0f; // The density of trees in the biome (0-1f)
     public TreeType treeType = TreeType.Oak; // The type of tree to generate (e.g., Oak, jungle, etc)
 }
 
