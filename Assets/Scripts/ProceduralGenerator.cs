@@ -19,25 +19,37 @@ public class ProceduralGenerator : MonoBehaviour
     [Tooltip("Minimum height for terrain generation (avoids generating terrain below y=0, which is configurable bedrock layer)")]
     [SerializeField]
     private int baseHeight = 1; // Min height for terrain generation (avoids generating terrain below y=0, which is configurable bedrock layer)
+    [SerializeField]
+    private int generationDistance = 2; // Number of chunks to generate around the player (in each direction)
     
     // cached values for biome generation
     private float biomeOffsetX;
     private float biomeOffsetZ;
     private Dictionary<Vector2, Chunk> chunks = new Dictionary<Vector2, Chunk>(); // Store generated chunks with their unique keys
-    private Vector2Int lastPlayerChunk;
-    private bool hasLastPlayerChunk;
-
+    private Vector2Int lastPlayerChunk; // Stores last chunk coordinate of player (x,z)
+    private bool hasLastPlayerChunk; // Flag to check if lastPlayerChunk has been initialized
+    
     private readonly Queue<Vector2> pendingChunks = new Queue<Vector2>();
     private readonly HashSet<Vector2> queuedChunks = new HashSet<Vector2>();
     private bool processingChunkQueue;
-
+    /// <summary>
+    /// Initialize the procedural generator by setting the random seed and generating random offsets for biome generation.
+    /// </summary>
     private void Start()
     {
-        Random.InitState(worldSeed); // Initialize the random number generator with the seed
-        biomeOffsetX = Random.Range(0f, 1000f);
-        biomeOffsetZ = Random.Range(0f, 1000f);
+        
+        Random.InitState(worldSeed); // Initialize the random number generator with the world seed
+        biomeOffsetX = Random.Range(0f, 1000f); // Random offsetX for biome generation based on seed
+        biomeOffsetZ = Random.Range(0f, 1000f); // Random offsetZ for biome generation based on seed
+
+        playerTransform.position += new Vector3(0, 16, 0); // Move player up to avoid spawning inside terrain
+        
         //Minecraft biomes use seed to generate temperature / humidity etc, but a bit too complex for now, so just use seed alone to generate terrain+biomes.
     }
+    /// <summary>
+    /// Update is called once per frame. 
+    /// Checks player position and generates new chunks if the player has moved into a new chunk.
+    /// </summary>
     private void Update()
     {
         //Generate new chunks based on player position (if player moves into a new chunk)
@@ -52,8 +64,15 @@ public class ProceduralGenerator : MonoBehaviour
         lastPlayerChunk = currentChunk;
         hasLastPlayerChunk = true;
 
-        GenerateChunksAroundPlayer(currentChunk.x, currentChunk.y, 3);
+        GenerateChunksAroundPlayer(currentChunk.x, currentChunk.y, generationDistance);
     }
+    /// <summary>
+    /// Generate chunks around the player within defined radius, skipping already queued and generated chunks.
+    /// Adds new chunks to the pending queue for generation.
+    /// </summary>
+    /// <param name="playerChunkX"></param>
+    /// <param name="playerChunkZ"></param>
+    /// <param name="radius"></param>
     private void GenerateChunksAroundPlayer(int playerChunkX, int playerChunkZ, int radius)
     {
         for (int x = -radius; x <= radius; x++)
@@ -73,6 +92,14 @@ public class ProceduralGenerator : MonoBehaviour
         if (!processingChunkQueue && pendingChunks.Count > 0)
             StartCoroutine(ProcessChunkQueue());
     }
+    /// <summary>
+    /// Generate a height map for the specified chunk using Perlin noise.
+    /// </summary>
+    /// <param name="chunkX"></param>
+    /// <param name="chunkZ"></param>
+    /// <param name="frequency"></param>
+    /// <param name="amplitude"></param>
+    /// <returns> chunkX by chunkZ int array of heights</returns>
     private int[] GenerateChunkHeightMap( int chunkX, int chunkZ, float frequency, float amplitude)
     {
         int[] heightMap = new int[16 * 16]; // Create a height map array for the chunk
@@ -92,20 +119,29 @@ public class ProceduralGenerator : MonoBehaviour
         }
         return heightMap;
     }
-    /*
-    // Calculate the biome, sets it in the chunk object and returns the biome object.
-    */
+    /// <summary>
+    /// Calculate the biome for the specified chunk, sets it in the chunk object and returns the biome object.
+    /// </summary>
+    /// <param name="chunk"></param>
+    /// <returns></returns>
     private Biome CalculateBiome(Chunk chunk)
     {
-        //super simplified biome calculation based on perlin noise
+
         float scale = 0.1f; // Scale for the Perlin noise, adjust for more or less variation
         // Calculate the biome based on the chunk's position and the seed
-        float noiseValue = Mathf.PerlinNoise(chunk.chunkX * scale +  biomeOffsetX, chunk.chunkZ * scale + biomeOffsetZ); //
-        int biomeIndex = Mathf.FloorToInt(noiseValue * biomes.Length); // Scale the noise value to the number of biomes
-        biomeIndex = Mathf.Clamp(biomeIndex, 0, biomes.Length - 1); // Ensure the index is within bounds
+        float noiseValue = Mathf.PerlinNoise(chunk.chunkX * scale +  biomeOffsetX, chunk.chunkZ * scale + biomeOffsetZ); 
+        // Map the noise value to a biome index
+        int biomeIndex = Mathf.FloorToInt(noiseValue * biomes.Length); 
+        biomeIndex = Mathf.Clamp(biomeIndex, 0, biomes.Length - 1); 
         chunk.biome = biomes[biomeIndex]; // Assign the selected biome to the chunk
         return biomes[biomeIndex]; // Return the selected biome
+
     }
+    /// <summary>
+    /// Process the queue of pending chunks to generate. This coroutine generates each chunk in the queue one at a time,
+    ///  yielding control back to the main thread after each chunk is generated to avoid freezing the game.
+    /// </summary>
+    /// <returns></returns>
     private IEnumerator ProcessChunkQueue()
     {
         processingChunkQueue = true;
@@ -122,6 +158,13 @@ public class ProceduralGenerator : MonoBehaviour
 
         processingChunkQueue = false;
     }
+    /// <summary>
+    /// Generate a chunk at the specified chunk coordinates. This method generates the height map, terrain blocks, lakes, and trees for the chunk.
+    /// </summary>
+    /// <param name="size"></param>
+    /// <param name="chunkX"></param>
+    /// <param name="chunkZ"></param>
+    /// <returns></returns>
     private IEnumerator GenerateChunkRoutine(int size, int chunkX, int chunkZ)
     {
         // Keep the existing chunk setup, height-map, terrain, and lake code here.
@@ -141,7 +184,7 @@ public class ProceduralGenerator : MonoBehaviour
         {
             for (int z = 0; z < chunkSize; z++)
             {
-                // generate blocks based on the height map
+                // Generate blocks based on the height map
                 int y = newChunk.heightMap[x * chunkSize + z]; // Retrieve the height value for this (x, z) coordinate
                 y = Mathf.Max(0, y); // Ensure the height is not negative
                 y = Mathf.Min(worldHeight - 1, y); // Ensure the height is not above the world height
@@ -203,6 +246,12 @@ public class ProceduralGenerator : MonoBehaviour
 
         chunks[new Vector2(chunkX, chunkZ)] = newChunk;
     }
+    /// <summary>
+    /// Generate a lake in the specified chunk based on the biome's lake settings. The lake is generated as a series of ellipsoids,
+    /// with the lower half filled with the biome's liquid block and the upper half carved to air. 
+    /// The method ensures that the lake does not open into existing water or lava and does not carve into existing air.
+    /// </summary>
+    /// <param name="chunk"></param>
     private void GenerateLake(Chunk chunk)
     {
         //based on Minecraft 1.8 Lake generation 
@@ -245,6 +294,7 @@ public class ProceduralGenerator : MonoBehaviour
             double centerY = random.NextDouble() * (height - sizeY - 4.0) + 2.0 + sizeY / 2.0;
             double centerZ = random.NextDouble() * (width - sizeZ - 2.0) + 1.0 + sizeZ / 2.0;
 
+            // Mark the blocks within the ellipsoid as part of the lake
             for (int x = 1; x < width - 1; x++)
                 for (int z = 1; z < width - 1; z++)
                     for (int y = 1; y < height - 1; y++)
@@ -293,10 +343,19 @@ public class ProceduralGenerator : MonoBehaviour
                         chunk.blockData.Remove(position);
                 }
     }
+    /// <summary>
+    /// Check if the given block type is a liquid block (water or lava).
+    /// </summary>
+    /// <param name="blockType"></param>
+    /// <returns></returns>
     private bool IsLiquidBlock(BlockEnum blockType)
     {
         return blockType == BlockEnum.Water || blockType == BlockEnum.Lava; // Add more liquid block types if needed
     }
+    /// <summary>
+    /// Generate trees in the specified chunk.
+    /// </summary>
+    /// <param name="chunk"></param>
     private void GenerateTrees(Chunk chunk)
     {
         int seed = chunk.chunkX ^ chunk.chunkZ ^ worldSeed; // Use the same seed generation method as for lakes
@@ -321,6 +380,14 @@ public class ProceduralGenerator : MonoBehaviour
             treeChance = random.NextDouble(); // Generate a new random value for the next tree check
         }
     }
+    /// <summary>
+    /// Generate a tree at specified x,y,z coordinate based on the given chunk's biome tree settings.
+    /// Currently only supports Oak trees, more can be added as desired.
+    /// </summary>
+    /// <param name="chunk"></param>
+    /// <param name="x"></param>
+    /// <param name="y"></param>
+    /// <param name="z"></param>
     private void GenerateTree(Chunk chunk, int x, int y, int z)
     {
         if (chunk.biome.treeSettings.treeType == TreeType.Oak)
@@ -332,6 +399,14 @@ public class ProceduralGenerator : MonoBehaviour
             // implement logic for jungle tree generation
         } //expand as desired
     }
+    /// <summary>
+    /// Generates a simple oak tree structure at the specified coordinates within the given chunk.
+    /// The tree consists of a trunk made of log blocks and leaves arranged in a cross shape.
+    /// </summary>
+    /// <param name="chunk"></param>
+    /// <param name="x"></param>
+    /// <param name="y"></param>
+    /// <param name="z"></param>
     private void GenerateOakTree(Chunk chunk, int x, int y, int z)
     {
         // Generate a simple oak tree structure
@@ -363,16 +438,11 @@ public class ProceduralGenerator : MonoBehaviour
             }
         }
     }
-    private void GenerateSnow(Chunk chunk)
-    {
-        // Generate snow on top of blocks
-    }
-
-    private bool CanGenerateSnow(Chunk chunk)
-    {
-        // Maybe implement a temperature check here, for now just return false as snow generation is not implemented yet.
-        return false;
-    }
+    /// <summary>
+    /// Check if a lake can be generated in the specified chunk based on the biome's lake settings.
+    /// </summary>
+    /// <param name="chunk"></param>
+    /// <returns>True if a lake can be generated, false otherwise.</returns>
     private bool CanGenerateLake(Chunk chunk) 
     {
         if (!chunk.biome.lakeSettings.enabled) 
@@ -382,6 +452,11 @@ public class ProceduralGenerator : MonoBehaviour
         return true;
 
     }
+    /// <summary>
+    /// Check if trees can be generated in the specified chunk based on the biome's tree settings.
+    /// </summary>
+    /// <param name="chunk"></param>
+    /// <returns>True if trees can be generated, false otherwise.</returns>
     private bool CanGenerateTrees(Chunk chunk)
     {
         // Possibly add more complex logic here in the future, but for now just check if the biome allows tree generation
@@ -392,7 +467,16 @@ public class ProceduralGenerator : MonoBehaviour
         return true;
     }
     
-
+    /// <summary>
+    /// Generate a block of the specified type at the given coordinates within the chunk. 
+    /// This method instantiates the corresponding block prefab at the calculated world position based on the chunk's position and the local coordinates (x, y, z).
+    /// </summary>
+    /// <param name="blockType"></param>
+    /// <param name="chunkParent"></param>
+    /// <param name="chunk"></param>
+    /// <param name="x"></param>
+    /// <param name="y"></param>
+    /// <param name="z"></param>
     private void GenerateBlock(BlockEnum blockType, GameObject chunkParent, Chunk chunk, int x, int y, int z)
     {
         //BlockEnum blockType = chunk.blockTypes[x, z]; // Assuming y is not used for block type in this example
@@ -406,7 +490,14 @@ public class ProceduralGenerator : MonoBehaviour
             Instantiate(blockPrefabToInstantiate, position, Quaternion.identity, chunkParent.transform);
         }
     }
-
+    /// <summary>
+    /// Check if the specified coordinates (x, y, z) in the mask are adjacent to any lake blocks.
+    /// </summary>
+    /// <param name="mask"></param>
+    /// <param name="x"></param>
+    /// <param name="y"></param>
+    /// <param name="z"></param>
+    /// <returns>True if the coordinates are adjacent to a lake block, false otherwise.</returns>
     private static bool TouchesLake(bool[,,] mask, int x, int y, int z)
     {
         return (x > 0 && mask[x - 1, y, z]) ||
@@ -416,7 +507,15 @@ public class ProceduralGenerator : MonoBehaviour
             (y > 0 && mask[x, y - 1, z]) ||
             (y < 7 && mask[x, y + 1, z]);
     }
-
+    /// <summary>
+    /// Get the block type at the specified coordinates (x, y, z) within the given chunk. 
+    /// If the coordinates are out of bounds or if there is no block data for that position, it returns BlockEnum.Air.
+    /// </summary>
+    /// <param name="chunk"></param>
+    /// <param name="x"></param>
+    /// <param name="y"></param>
+    /// <param name="z"></param>
+    /// <returns>The block type at the specified coordinates, or BlockEnum.Air if the coordinates are out of bounds or there is no block data.</returns>
     private BlockEnum GetChunkBlock(Chunk chunk, int x, int y, int z)
     {
         if (x < 0 || x >= chunk.chunkSize ||
@@ -429,123 +528,4 @@ public class ProceduralGenerator : MonoBehaviour
             : BlockEnum.Air;
     }
 
-
-
-    /* LEGACY CODE, NOT USED ANYMORE, BUT KEPT FOR REFERENCE
-    public void GenerateChunk(int chunkSize, int chunkX, int chunkZ)
-    {
-        Chunk newChunk = new Chunk(chunkSize, chunkX, chunkZ);
-        GameObject chunkGameObject = new GameObject($"Chunk_{chunkX}_{chunkZ}");
-        Dictionary<Vector3, BlockEnum> blockData = new Dictionary<Vector3, BlockEnum>();
-
-        Biome biome = CalculateBiome(newChunk); // calculate biome based on chunk pos and seed (biomeOffsetX/Z from start())
-
-        float chunkFrequency = biome.terrainFrequency;
-        float chunkAmplitude = biome.terrainAmplitude;
-        newChunk.heightMap = GenerateChunkHeightMap(chunkX, chunkZ, chunkFrequency, chunkAmplitude); // Generate the height map for the new chunk
-        bool canGenerateLake = CanGenerateLake(newChunk); // Check if a lake can be generated in this chunk
-
-        newChunk.blockData = blockData;
-        // Step 1 : Generate terrain blocks based on the height map (grass on top, stone below)
-        for (int x = 0; x < chunkSize; x++)
-        {
-            for (int z = 0; z < chunkSize; z++)
-            {
-                // generate blocks based on the height map
-                int y = newChunk.heightMap[x * chunkSize + z]; // Retrieve the height value for this (x, z) coordinate
-                for (int i = 0; i <= y; i++)
-                {
-                    if (i == 0) //Bedrock layer always y=0
-                    {
-                        blockData[new Vector3(x, i, z)] = BlockEnum.Bedrock; // Store the block
-                        continue;
-                    }
-                    // Determine block type based on preset biome surface/subsurface block.
-                    if (i == y)
-                    {
-                        blockData[new Vector3(x, i, z)] = biome.surfaceBlock; // Store the block
-                    }
-                    else
-                    {
-                        blockData[new Vector3(x, i, z)] = biome.subsurfaceBlock; // Store the block
-                    }
-                    
-                }
-            }
-        }
-        
-        // Step 2 : Generate water (if applicable)
-        if (canGenerateLake)
-        {
-            GenerateLake(newChunk);
-        }
-        // Maybe add caves/caverns, depends how tilted i get with trying to generate water? 'https://mcsrc.dev/2/1.14.4/net/minecraft/world/level/levelgen/carver/CanyonWorldCarver'
-
-
-
-        // Step 3: FINAL GENERATION OF BLOCKS (instantiate the prefabs)
-        foreach (var kvp in newChunk.blockData)
-        {
-            Debug.Log($"Generating block at position {kvp.Key} with type {kvp.Value}");
-            Vector3 position = kvp.Key;
-            BlockEnum blockType = kvp.Value;
-            GenerateBlock(blockType, chunkGameObject, newChunk, (int)position.x, (int)position.y, (int)position.z);
-        }
-        chunks[new Vector2(chunkX, chunkZ)] = newChunk; // Store the chunk in the dictionary with its unique key
-        Debug.Log($"HeightMap for chunk ({chunkX}, {chunkZ}): " + string.Join(", ", newChunk.heightMap));
-    }
-    
-    // private void GenerateLake(Chunk chunk)
-    // {
-    //     
-    //     Debug.Log("Generating lake in chunk (" + chunk.chunkX + ", " + chunk.chunkZ + ")");
-    //     int size = chunk.chunkSize;
-    //     //TODO: fix lake generation, currently it doesnt generate anything.
-    //     for (int x = 1; x < size - 1; x++)
-    //     {
-    //         for (int z = 1; z < size - 1; z++)
-    //         {
-    //             int height = chunk.heightMap[x * size + z];
-    
-    //             // Get the height of the neighboring blocks
-    //             int right = chunk.heightMap[(x + 1) * size + z];
-    //             int left = chunk.heightMap[(x - 1) * size + z];
-    //             int forward = chunk.heightMap[x * size + (z + 1)];
-    //             int backward = chunk.heightMap[x * size + (z - 1)];
-
-    //             int highestNeighbor = Mathf.Max(right, left, forward, backward);
-    //             int lowestNeighbor = Mathf.Min(right, left, forward, backward);
-
-    //             // Require at least 2 blocks of elevation difference
-    //             if (lowestNeighbor - height <= 1)
-    //             {
-    //                 Debug.Log("Skipping lake generation at position (" + x + ", " + z + ")" + " because the height difference is less than 2. Height: " + height + ", Lowest Neighbor: " + lowestNeighbor);
-    //                 //continue;
-    //             }
-                    
-
-    //             float chance = Mathf.PerlinNoise(
-    //                 (chunk.chunkX * size + x) * chunk.biome.terrainFrequency,
-    //                 (chunk.chunkZ * size + z) * chunk.biome.terrainFrequency
-    //             );
-    //             Debug.Log("Perlin noise chance for lake generation at position (" + x + ", " + z + "): " + chance + " (Lake Threshold: " + chunk.biome.lakeThreshold + ")");
-    //             if (chance < chunk.biome.lakeThreshold)
-    //             {
-    //                 Debug.Log("Skipping lake generation at position (" + x + ", " + z + ")" + " Perlin noise chance: " + chance);
-    //                 continue;
-    //             }
-
-
-    //             int waterLevel = lowestNeighbor;
-    //             Debug.Log("Generating lake at position (" + x + ", " + z + ") with water level: " + waterLevel + " and height: " + height);
-    //             for (int y = height + 1 ; y < waterLevel; y++)
-    //             {
-    //                 Debug.Log("Generating water block at position (" + x + ", " + y + ", " + z + ")");
-    //                 chunk.blockData[new Vector3(x, y, z)] = BlockEnum.Water;
-    //             }
-    //         }
-    //     }
-
-    // }
-    */ 
 }

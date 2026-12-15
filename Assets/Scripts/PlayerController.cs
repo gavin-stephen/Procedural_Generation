@@ -6,12 +6,6 @@ public class PlayerController : MonoBehaviour
 {
     [SerializeField]
     private float speed = 5.0f;
-    // Start is called before the first frame update
-    void Start()
-    {
-        
-    }
-
     // Update is called once per frame
     void Update()
     {
@@ -40,11 +34,5 @@ public class PlayerController : MonoBehaviour
         {
             speed = 5.0f;
         }
-    }
-
-
-    public Vector3 GetPlayerPosition()
-    {
-        return transform.position;
     }
 }

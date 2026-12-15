@@ -161,7 +161,6 @@ MonoBehaviour:
   - {fileID: 3359665395599791135, guid: 018a6c471300b7b4bad85a4e1f5a40d8, type: 3}
   - {fileID: 3359665395599791135, guid: 7e01372a15224bf408f865498fa5e902, type: 3}
   - {fileID: 5735966903275134145, guid: 55f11ab07957cc047b4ce5578e303360, type: 3}
-  - {fileID: 3359665395599791135, guid: 3ac34e6a168ee4c488758fd75432c669, type: 3}
   biomes:
   - name: Forest
     terrainFrequency: 0.1
@@ -204,6 +203,7 @@ MonoBehaviour:
   chunkSize: 16
   worldHeight: 64
   baseHeight: 8
+  generationDistance: 2
 --- !u!4 &672802597
 Transform:
   m_ObjectHideFlags: 0

@@ -18,6 +18,12 @@ public class Chunk
         this.blockData = new Dictionary<Vector3, BlockEnum>();
         this.heightMap = new int[chunkSize * chunkSize];
     }
+    /// <summary>
+    /// Get the height value for a specific (x, z) coordinate within the chunk.
+    /// </summary>
+    /// <param name="x"></param>
+    /// <param name="z"></param>
+    /// <returns>int heightmap value</returns>
     public int GetHeight(int x, int z)
     {
         return heightMap[x * chunkSize + z]; // Retrieve the height value for the given (x, z) coordinate
