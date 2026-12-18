@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
+
 public class ProceduralGenerator : MonoBehaviour
 {
     [SerializeField]
@@ -21,11 +22,14 @@ public class ProceduralGenerator : MonoBehaviour
     private int baseHeight = 1; // Min height for terrain generation (avoids generating terrain below y=0, which is configurable bedrock layer)
     [SerializeField]
     private int generationDistance = 2; // Number of chunks to generate around the player (in each direction)
+    [SerializeField]
+    private int renderDistance = 5; // Number of chunks to render around the player (in each direction)
     
     // cached values for biome generation
     private float biomeOffsetX;
     private float biomeOffsetZ;
     private Dictionary<Vector2, Chunk> chunks = new Dictionary<Vector2, Chunk>(); // Store generated chunks with their unique keys
+    private Dictionary<Vector2, GameObject> chunkGameObjects = new Dictionary<Vector2, GameObject>(); // Store generated chunk GameObjects with their unique keys
     private Vector2Int lastPlayerChunk; // Stores last chunk coordinate of player (x,z)
     private bool hasLastPlayerChunk; // Flag to check if lastPlayerChunk has been initialized
     
@@ -56,15 +60,25 @@ public class ProceduralGenerator : MonoBehaviour
         //adjust the player x / z value to be in chunk space
         int clampX = Mathf.FloorToInt(playerTransform.position.x / 16f);
         int clampZ = Mathf.FloorToInt(playerTransform.position.z / 16f);
-        //generate x number of chunks around the player
         Vector2Int currentChunk = new Vector2Int(clampX, clampZ);
         if (hasLastPlayerChunk && currentChunk == lastPlayerChunk)
             return;
 
         lastPlayerChunk = currentChunk;
         hasLastPlayerChunk = true;
-
+        // generate and despawn chunks based on player position
         GenerateChunksAroundPlayer(currentChunk.x, currentChunk.y, generationDistance);
+        DestroyFarChunks(currentChunk.x, currentChunk.y, renderDistance);
+    }
+    /// <summary>
+    /// Called when blocks are modified in the inspector. Regenerates the BlockEnum.cs file to reflect any changes in the blockPrefab array.
+    /// </summary>
+    private void OnValidate()
+    {
+        #if UNITY_EDITOR
+        blockPrefab = BlockEnumGenerator.EnsureDefaultBlocks(blockPrefab); // Ensure that the default blocks are always present in the blockPrefab array
+        BlockEnumGenerator.Generate(blockPrefab); // Regenerate the BlockEnum.cs file whenever the blockPrefab array is modified in the inspector
+        #endif
     }
     /// <summary>
     /// Generate chunks around the player within defined radius, skipping already queued and generated chunks.
@@ -91,6 +105,40 @@ public class ProceduralGenerator : MonoBehaviour
         }
         if (!processingChunkQueue && pendingChunks.Count > 0)
             StartCoroutine(ProcessChunkQueue());
+    }
+    /// <summary>
+    /// Destroys chunks that are outside the defined renderDistance
+    /// Improves performance slightly by removing chunks that are far away from the player and no longer needed.
+    /// </summary>
+    /// <param name="playerChunkX"></param>
+    /// <param name="playerChunkZ"></param>
+    /// <param name="radius"></param>
+    private void DestroyFarChunks(int playerChunkX, int playerChunkZ, int radius)
+    {
+        List<Vector2> chunksToRemove = new List<Vector2>();
+
+        foreach (var kvp in chunks)
+        {
+            Vector2 chunkKey = kvp.Key;
+            int chunkX = (int)chunkKey.x;
+            int chunkZ = (int)chunkKey.y;
+
+            if (Mathf.Abs(chunkX - playerChunkX) > radius || Mathf.Abs(chunkZ - playerChunkZ) > radius)
+            {
+                chunksToRemove.Add(chunkKey);
+            }
+        }
+
+        foreach (var chunkKey in chunksToRemove)
+        {
+            chunks.Remove(chunkKey);
+            if (chunkGameObjects.TryGetValue(chunkKey, out GameObject chunkGO))
+            {
+                Destroy(chunkGO);
+                chunkGameObjects.Remove(chunkKey);
+            }
+            
+        }
     }
     /// <summary>
     /// Generate a height map for the specified chunk using Perlin noise.
@@ -220,7 +268,7 @@ public class ProceduralGenerator : MonoBehaviour
             GenerateTrees(newChunk);
         }
 
-        // Maybe add caves/caverns, depends how tilted i get with trying to generate water? 'https://mcsrc.dev/2/1.14.4/net/minecraft/world/level/levelgen/carver/CanyonWorldCarver'
+        // TODO: Future add Cave generation here, 'https://mcsrc.dev/2/1.14.4/net/minecraft/world/level/levelgen/carver/CanyonWorldCarver'
         int blocksSinceYield = 0;
 
 
@@ -243,7 +291,7 @@ public class ProceduralGenerator : MonoBehaviour
                 yield return null; // Resume next frame.
             }
         }
-
+        chunkGameObjects[new Vector2(chunkX, chunkZ)] = chunkGameObject; // Store the generated chunk GameObject with its unique key
         chunks[new Vector2(chunkX, chunkZ)] = newChunk;
     }
     /// <summary>
@@ -390,6 +438,7 @@ public class ProceduralGenerator : MonoBehaviour
     /// <param name="z"></param>
     private void GenerateTree(Chunk chunk, int x, int y, int z)
     {
+        
         if (chunk.biome.treeSettings.treeType == TreeType.Oak)
         {
             GenerateOakTree(chunk, x, y, z);

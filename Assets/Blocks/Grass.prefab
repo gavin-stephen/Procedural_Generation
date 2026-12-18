@@ -13,7 +13,7 @@ GameObject:
   - component: {fileID: 1611018806229754248}
   - component: {fileID: 5347372087967671210}
   m_Layer: 0
-  m_Name: GreenCube
+  m_Name: Grass
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0

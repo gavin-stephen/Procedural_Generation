@@ -164,7 +164,7 @@ MonoBehaviour:
   biomes:
   - name: Forest
     terrainFrequency: 0.1
-    terrainAmplitude: 10
+    terrainAmplitude: 8
     lakeSettings:
       enabled: 1
       chance: 0.4
@@ -176,7 +176,7 @@ MonoBehaviour:
     subsurfaceBlock: 2
   - name: Desert
     terrainFrequency: 0.1
-    terrainAmplitude: 7
+    terrainAmplitude: 6
     lakeSettings:
       enabled: 1
       chance: 0.1
@@ -188,7 +188,7 @@ MonoBehaviour:
     subsurfaceBlock: 2
   - name: Mountains
     terrainFrequency: 0.05
-    terrainAmplitude: 30
+    terrainAmplitude: 18
     lakeSettings:
       enabled: 1
       chance: 0.5

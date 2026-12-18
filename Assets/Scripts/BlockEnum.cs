@@ -1,16 +1,12 @@
-using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
-
 public enum BlockEnum
 {
-    Air,
-    Grass,
-    Stone,
-    Water,
-    Sand,
-    Bedrock,
-    Log,
-    Leaves,
-    Lava,
-} 
+    Air = 0,
+    Grass = 1,
+    Stone = 2,
+    Water = 3,
+    Sand = 4,
+    Bedrock = 5,
+    Log = 6,
+    Leaves = 7,
+    Lava = 8,
+}
